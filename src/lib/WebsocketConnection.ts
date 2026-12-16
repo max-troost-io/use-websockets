@@ -193,13 +193,15 @@ export class WebsocketConnection {
    * listeners are registered.
    *
    * @param listener - The listener instance to unregister
+  * @returns `true` when this connection owned and removed the listener
    */
   public removeListener = (listener: WebsocketListener) => {
     const existing = this._listeners.get(listener.key);
-    if (existing) {
-      existing.setSendToConnection(null);
-      this._listeners.delete(existing.key);
+    if (existing !== listener) {
+      return false;
     }
+    existing.setSendToConnection(null);
+    this._listeners.delete(existing.key);
     this._client.connectionEvent?.({
       type: "connection:remove-listener",
       url: this._url,
@@ -209,6 +211,7 @@ export class WebsocketConnection {
     });
     clearTimeout(this.closeConnectionTimeOut);
     this.scheduleConnectionCleanup();
+    return true;
   };
 
   /** Schedules connection close after configured delay when no listeners remain. */

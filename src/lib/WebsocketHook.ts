@@ -18,7 +18,6 @@ import { useIsomorphicLayoutEffect } from "./utils";
 import {
   createWebsocketMessageApi,
   createWebsocketSubscriptionApi,
-  removeWebsocketListenerFromConnection,
 } from "./websocketClient.helpers";
 
 /**
@@ -111,15 +110,30 @@ function useWebsocketLifecycle(
 ): void {
   const id = useId();
   const client = useWebsocketClient();
+  const connectionRef = useRef<ReturnType<typeof client.addConnection> | null>(
+    null
+  );
 
   useIsomorphicLayoutEffect(() => {
     if (enabled !== false) {
       const connection = client.addConnection(url, url);
+      const previousConnection = connectionRef.current;
+      if (previousConnection && previousConnection !== connection) {
+        if (previousConnection.removeListener(listener)) {
+          listener.reset();
+        }
+      }
       connection.addListener(listener);
+      connectionRef.current = connection;
     } else {
-      listener.disconnect(() =>
-        removeWebsocketListenerFromConnection(client, listener)
-      );
+      const connection = connectionRef.current;
+      listener.disconnect(() => {
+        connection?.removeListener(listener);
+        client.removeListener(listener);
+        if (connectionRef.current === connection) {
+          connectionRef.current = null;
+        }
+      });
     }
   }, [enabled, listener, client, url]);
 
@@ -130,15 +144,20 @@ function useWebsocketLifecycle(
 
   useEffect(() => {
     const initiatorId = id;
+    const connection = connectionRef.current;
     if (enabled !== false) {
       listener.registerHook(id);
     }
     return () => {
-      listener.unregisterHook(initiatorId, () =>
-        removeWebsocketListenerFromConnection(client, listener)
-      );
+      listener.unregisterHook(initiatorId, () => {
+        connection?.removeListener(listener);
+        client.removeListener(listener);
+        if (connectionRef.current === connection) {
+          connectionRef.current = null;
+        }
+      });
     };
-  }, [client, enabled, id, listener]);
+  }, [client, enabled, id, listener, url]);
 }
 
 /**
