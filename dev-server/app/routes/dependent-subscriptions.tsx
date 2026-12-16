@@ -1,11 +1,22 @@
 import { createFileRoute } from '@tanstack/react-router'
-import { useCallback, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { useWebsocketSubscription } from '@maxtroost/use-websocket'
 import { WS_URL } from '../ws-client'
 import { triggerNewSession } from '../server/fns'
 import { ReadyStateBadge } from '../components/ReadyStateBadge'
 import { EventLog } from '../components/EventLog'
 import { useSelector } from '@tanstack/react-store'
+
+function useDebouncedValue<T>(value: T, delayMs: number): T {
+  const [debounced, setDebounced] = useState(value)
+
+  useEffect(() => {
+    const timer = setTimeout(() => setDebounced(value), delayMs)
+    return () => clearTimeout(timer)
+  }, [value, delayMs])
+
+  return debounced
+}
 
 // ── Types ──────────────────────────────────────────────
 interface SessionMessage {
@@ -74,15 +85,20 @@ function DependentSubscriptionsPage() {
   const sessionSub     = sessionStore.subscribed
   const sessionPending = sessionStore.pendingSubscription
 
+  // debounce so rapid session updates don't churn subscription B
+  const debouncedSessionMsg = useDebouncedValue(sessionMsg, 10000)
+
   // ── Subscription B — enabled when A has a message ────
   // body is updated automatically when sessionMsg changes → library re-subscribes
   const detailsApi = useWebsocketSubscription<DetailsMessage, SessionMessage>({
     key: 'dep-sub-details',
     url: WS_URL,
     uri: '/details',
-    enabled: sessionMsg !== undefined,
-    body: sessionMsg,
+    enabled: debouncedSessionMsg !== undefined,
+    body: debouncedSessionMsg,
   })
+
+
 
   const detailsStore = useSelector(detailsApi.store)
   const detailsMsg     = detailsStore.message
