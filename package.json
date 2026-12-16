@@ -48,8 +48,8 @@
   "author": "Max Troost",
   "license": "MIT",
   "dependencies": {
-    "@tanstack/react-store": "0.11.1",
-    "@tanstack/store": "0.11.1",
+    "@tanstack/react-store": "0.11.4",
+    "@tanstack/store": "0.11.3",
     "fast-equals": "6.0.2"
   },
   "peerDependencies": {
